@@ -15,7 +15,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04-arm
     # Debian bookworm: glibc 2.36 / GLIBCXX 3.4.30, older than the MPC's (2.39 / 3.4.32).
-    container: debian:bookworm
+    # official Debian image via the AWS public mirror (Docker Hub rate-limits shared runners)
+    container: public.ecr.aws/docker/library/debian:bookworm
     timeout-minutes: 60
     steps:
       - name: Install build tools
