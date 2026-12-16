@@ -47,6 +47,20 @@
 #endif
 
 
+#ifdef MPC
+// Settings saved by earlier MPC builds (no MPCLAYOUT key) are switched to the default resolution
+// (640x400: exactly 2x on the MPC's screen) once; later choices in Config > Layout are kept.
+static bool mpcSettingsNeedLayout()
+{
+	if (!XMFile::exists(System::getConfigFileName()))
+		return false;
+	TrackerSettingsDatabase fileOnly;
+	XMFile f(System::getConfigFileName());
+	fileOnly.serialize(f);
+	return !fileOnly.hasKey("MPCLAYOUT");
+}
+#endif
+
 PPSize Tracker::getWindowSizeFromDatabase()
 {
 	PPSize size(PPScreen::getDefaultWidth(), PPScreen::getDefaultHeight());
@@ -59,6 +73,10 @@ PPSize Tracker::getWindowSizeFromDatabase()
 		size.height = settingsDatabaseCopy->restore("YRESOLUTION")->getIntValue();
 		size.width = settingsDatabaseCopy->restore("XRESOLUTION")->getIntValue();
 		delete settingsDatabaseCopy;
+#ifdef MPC
+		if (mpcSettingsNeedLayout())
+			size = PPSize(PPScreen::getDefaultWidth(), PPScreen::getDefaultHeight());
+#endif
 	}
 
 	if (std::getenv("SCREEN") != NULL) {
@@ -208,6 +226,9 @@ void Tracker::startUp(bool forceNoSplash/* = false*/)
 		startTime = PPGetTickCount();
 	}
 	
+#ifdef MPC
+	bool mpcNeedLayout = mpcSettingsNeedLayout();
+#endif
 	if (XMFile::exists(System::getConfigFileName()))
 	{
 		// create as copy from existing database, so all keys are in there
@@ -223,6 +244,14 @@ void Tracker::startUp(bool forceNoSplash/* = false*/)
 		settingsDatabase = settingsDatabaseCopy;
 		settingsDatabaseCopy = NULL;
 	}
+#ifdef MPC
+	if (mpcNeedLayout)
+	{
+		settingsDatabase->store("XRESOLUTION", PPScreen::getDefaultWidth());
+		settingsDatabase->store("YRESOLUTION", PPScreen::getDefaultHeight());
+		settingsDatabase->store("MPCLAYOUT", 1);
+	}
+#endif
 
 	screen->setClassic( settingsDatabase->restore("CLASSIC")->getBoolValue() );
 	initUI();	

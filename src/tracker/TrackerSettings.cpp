@@ -111,6 +111,10 @@ void Tracker::buildDefaultSettings()
 	settingsDatabase->store("XRESOLUTION", PPScreen::getDefaultWidth());
 	settingsDatabase->store("YRESOLUTION", PPScreen::getDefaultHeight());
 
+#ifdef MPC
+	// settings saved before this key existed get the MPC's default resolution once (see TrackerStartUp)
+	settingsDatabase->store("MPCLAYOUT", 1);
+#endif
 	settingsDatabase->store("SCREENSCALEFACTOR", std::getenv("NO_SCALE") != NULL ? 1 : 2);
 
 	settingsDatabase->store("ENVELOPEEDITORSCALE", 256);

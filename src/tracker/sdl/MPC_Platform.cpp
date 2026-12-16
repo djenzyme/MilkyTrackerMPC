@@ -10,6 +10,7 @@
  *    MPC_KB_HEIGHT    height of the on-screen keyboard in screen pixels (default 300)
  *    MPC_PAD_BASE     MIDI note of pad 1 (default 60); +/- buttons shift it by an octave
  *    MPC_SCREENSHOT   debug: save the 40th frame (as the user sees it) to this BMP file
+ *    MPC_TEST_KEYS    debug: keys to press at start-up, e.g. "ctrl+alt+i;ctrl+o"
  *
  *  This file is part of Milkytracker.
  *
@@ -39,6 +40,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <strings.h>
 
 #ifdef MPC_HAVE_ALSA
 #include <alsa/asoundlib.h>
@@ -142,6 +144,8 @@ static int rotation = 0;					// 0, 90, 270 (clockwise, as SDL_RenderCopyEx)
 static bool sharp = false;
 
 static SDL_Texture* lastTracker = NULL;
+static SDL_Texture* upscaled = NULL;		// tracker doubled/tripled with hard edges ("sharp bilinear")
+static int upscaledW = 0, upscaledH = 0;
 static int trackerW = 0, trackerH = 0;
 static SDL_Rect trackerRect = { 0, 0, 0, 0 };	// where the tracker is drawn, landscape coordinates
 
@@ -233,14 +237,40 @@ void present(SDL_Renderer* r, SDL_Texture* tracker, int width, int height)
 		fprintf(stderr, "MPC: tracker resolution %dx%d\n", width, height);
 	}
 	computeLayout();
-	if (sharp)
-		SDL_SetTextureScaleMode(tracker, SDL_ScaleModeNearest);
+
+	// Sharp bilinear: blow the tracker up by a whole number with hard pixel edges, then shrink that
+	// smoothly to the final size. Small pixel fonts stay crisp instead of being blurred.
+	SDL_Texture* source = tracker;
+	int k = (int)ceilf((float)trackerRect.w / trackerW - 0.001f);
+	bool integer = trackerRect.w == trackerW * k && trackerRect.h == trackerH * k;
+	SDL_SetTextureScaleMode(tracker, SDL_ScaleModeNearest);
+	if (!sharp && !integer && k >= 2)
+	{
+		if (!upscaled || upscaledW != trackerW * k || upscaledH != trackerH * k)
+		{
+			if (upscaled)
+				SDL_DestroyTexture(upscaled);
+			upscaledW = trackerW * k;
+			upscaledH = trackerH * k;
+			upscaled = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, upscaledW, upscaledH);
+			if (upscaled)
+				SDL_SetTextureScaleMode(upscaled, SDL_ScaleModeLinear);
+			fprintf(stderr, "MPC: sharp scaling via %dx%d\n", upscaledW, upscaledH);
+		}
+		if (upscaled && SDL_SetRenderTarget(r, upscaled) == 0)
+		{
+			SDL_RenderCopy(r, tracker, NULL, NULL);
+			source = upscaled;
+		}
+	}
+	else if (!sharp && !integer)
+		SDL_SetTextureScaleMode(tracker, SDL_ScaleModeLinear);	// shrinking (tracker larger than screen)
 
 	if (landscape)
 		SDL_SetRenderTarget(r, landscape);
 	SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
 	SDL_RenderClear(r);
-	SDL_RenderCopy(r, tracker, NULL, &trackerRect);
+	SDL_RenderCopy(r, source, NULL, &trackerRect);
 
 	if (keyboardVisible)
 	{
@@ -837,8 +867,23 @@ static void resyncFingers()
 		return;
 	if (SDL_GetTouchDeviceType(lastTouchId) == SDL_TOUCH_DEVICE_INVALID)
 		return;		// not a real touch device (synthetic events)
+	static Uint32 mismatchSince = 0;
 	if (SDL_GetNumTouchFingers(lastTouchId) > 0)
+	{
+		mismatchSince = 0;
 		return;
+	}
+	// SDL's finger list is updated before its queued "finger up" events reach us: only a
+	// mismatch that lasts is a lost event
+	Uint32 now = SDL_GetTicks();
+	if (!mismatchSince)
+	{
+		mismatchSince = now;
+		return;
+	}
+	if (now - mismatchSince < 300)
+		return;
+	mismatchSince = 0;
 	for (int i = 0; i < 10; i++)
 		if (fingers[i].used)
 		{
@@ -979,6 +1024,31 @@ void tick()
 // ------------------------------------------------------------------------------------------------
 // MPC buttons and pads (ALSA sequencer)
 // ------------------------------------------------------------------------------------------------
+
+// debug: MPC_TEST_KEYS="ctrl+alt+i;o" presses these keys at start-up (for screenshots)
+static void pushTestKeys()
+{
+	const char* spec = getenv("MPC_TEST_KEYS");
+	if (!spec)
+		return;
+	char buf[256];
+	snprintf(buf, sizeof(buf), "%s", spec);
+	for (char* tok = strtok(buf, ";"); tok; tok = strtok(NULL, ";"))
+	{
+		unsigned int mods = 0;
+		char* name = tok;
+		for (char* plus; (plus = strchr(name, '+')) != NULL; name = plus + 1)
+		{
+			*plus = 0;
+			if (!strcasecmp(name, "ctrl")) mods |= KMOD_LCTRL;
+			else if (!strcasecmp(name, "alt")) mods |= KMOD_LALT;
+			else if (!strcasecmp(name, "shift")) mods |= KMOD_LSHIFT;
+		}
+		SDL_Keycode k = SDL_GetKeyFromName(name);
+		if (k != SDLK_UNKNOWN)
+			tapKey(k, mods);
+	}
+}
 
 static void pushNote(int midiNote, int volume, bool down)
 {
@@ -1195,6 +1265,7 @@ static void* midiThreadMain(void*)
 
 void startMidi()
 {
+	pushTestKeys();
 	for (int i = 0; i < 16; i++)
 		padNote[i] = -1;
 	padBase = SDL_clamp(envInt("MPC_PAD_BASE", 60), 12, 108);
@@ -1237,6 +1308,7 @@ void shutdown()
 
 void startMidi()
 {
+	pushTestKeys();
 	fprintf(stderr, "MPC: built without ALSA: no pads or buttons\n");
 	(void)pushNote;
 	(void)tapKey;

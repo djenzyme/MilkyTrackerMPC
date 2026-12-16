@@ -293,12 +293,22 @@ struct TScreenRes
 	const char* name;
 };
 
+#ifdef MPC
+// MPC Live III (1280x800 screen): 640x400 = exactly 2x, the largest the layout fits in
+#define NUMRESOLUTIONS	14
+#define MINWIDTH		640
+#define MINHEIGHT		400
+#else
 #define NUMRESOLUTIONS	13
 #define MINWIDTH		640
 #define MINHEIGHT		480
+#endif
 
 static TScreenRes resolutions[NUMRESOLUTIONS] =
 {
+#ifdef MPC
+	{640, 400, "640x400 (MPC)"},
+#endif
 	{640, 480, "640x480"},
 	{720, 480, "720x480"},
 	{800, 480, "800x480"},

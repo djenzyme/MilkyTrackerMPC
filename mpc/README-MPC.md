@@ -26,9 +26,11 @@ MPC 3.11 Launchers enhancement. Built from https://github.com/djenzyme/MilkyTrac
 | Two-finger drag up/down | Scroll wheel (pattern, lists, file browser) |
 | Two-finger tap | Show / hide the on-screen keyboard |
 
-The picture is scaled up evenly, never stretched. The default resolution, 800x500, has the screen's
-exact shape and fills it. Other resolutions (Config > Layout; 1280x800 is pixel-for-pixel) keep their
-shape with black borders. A resolution change takes effect after a restart.
+The picture is scaled up evenly, never stretched. The default resolution, **640x400**, is the
+largest the layout allows: exactly 2x, crisp, filling the screen. Higher resolutions in Config >
+Layout show more pattern rows but smaller text (800x500 = 1.6x and also fills the screen; 1280x800
+is pixel-for-pixel); shapes other than the screen's get black borders. Odd sizes are scaled with
+"sharp bilinear" so small text stays crisp. A resolution change takes effect after a restart.
 
 ## On-screen keyboard
 

@@ -15,7 +15,8 @@
 
 # ---- settings -----------------------------------------------------------------------------------
 ROTATION=270        # MPC Live III panel is portrait; 270 shows landscape the right way up
-SHARP=0             # 1 = whole-number scaling with hard pixel edges (black borders); 0 = smooth, full screen
+SHARP=0             # 1 = whole-number scaling only (black borders at some resolutions); 0 = fill the screen
+                    # (resolution: Config > Layout inside MilkyTracker; default 640x400 = exactly 2x)
 KB_HEIGHT=300       # on-screen keyboard height in screen pixels (screen is 800 high)
 PAD_BASE=60         # MIDI note of pad 1 (60 = middle C); the +/- buttons change it by an octave
 EXIT_NOTE=0x51      # STOP button
