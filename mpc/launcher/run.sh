@@ -9,7 +9,7 @@
 # Card layout (this folder = Launchers/MilkyTracker/ on the SD card):
 #   bin/, lib/   the program (copied to RAM on each start: the card is mounted noexec)
 #   home/        MilkyTracker's settings (home/.config/milkytracker/config; delete it to reset)
-#   launch-log.txt, milkytracker-log.txt
+#   launch-log.txt, milkytracker-log.txt   (only with LOGS=1)
 # File dialogs start in the "MilkyTracker" folder at the top of the card (Songs, Samples,
 # Instruments, Exports); from there you can browse the whole card, MPC samples included.
 
@@ -21,14 +21,20 @@ KB_HEIGHT=300       # on-screen keyboard height in screen pixels (screen is 800 
 PAD_BASE=60         # MIDI note of pad 1 (60 = middle C); the +/- buttons change it by an octave
 EXIT_NOTE=0x51      # STOP button
 EXIT_HOLD_MS=1000
+LOGS=0              # 1 = write launch-log.txt and milkytracker-log.txt (troubleshooting); 0 = no logs,
+                    # to spare the SD card
 # -------------------------------------------------------------------------------------------------
 
 D="${AZ0X_SCRIPT_SRCDIR:-$(cd "$(dirname "$0")" && pwd)}"
 CARD="$(dirname "$(dirname "$D")")"      # .../Launchers/MilkyTracker -> top of the card
 WORK="$CARD/MilkyTracker"
-LOG="$D/launch-log.txt"
 T=/tmp/milkytracker
-: > "$LOG"
+if [ "$LOGS" = 1 ]; then
+	LOG="$D/launch-log.txt"; APPLOG="$D/milkytracker-log.txt"
+	: > "$LOG"
+else
+	LOG=/dev/null; APPLOG=/dev/null
+fi
 exec >> "$LOG" 2>&1   # append mode: the exit helper writes to the same log
 echo "MilkyTracker launch $(date)"
 
@@ -61,7 +67,7 @@ export AUDIODEV=plughw:0,0
 export MPC_ROTATION="$ROTATION" MPC_SHARP="$SHARP" MPC_KB_HEIGHT="$KB_HEIGHT" MPC_PAD_BASE="$PAD_BASE"
 
 cd "$WORK"
-"$T/bin/milkytracker" -nosplash > "$D/milkytracker-log.txt" 2>&1 &
+"$T/bin/milkytracker" -nosplash > "$APPLOG" 2>&1 &
 PID=$!
 echo "MilkyTracker pid $PID"
 "$T/bin/mpc-exit-button" "$PID" "$EXIT_NOTE" "$EXIT_HOLD_MS" "$LOG" /dev/input/event2 &

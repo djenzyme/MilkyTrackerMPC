@@ -4,6 +4,11 @@ MilkyTracker for the Akai MPC Live III (MPC 3.11+, Launchers enhancement).
 existing `Launchers` folder, replacing the files), enable Enhancements, save your MPC project, then
 start MilkyTracker from Launchers. Full instructions: `Launchers/MilkyTracker/README-MPC.md`.
 
+**v1.2**
+- No log files by default, to spare the SD card. Set `LOGS=1` at the top of
+  `Launchers/MilkyTracker/run.sh` to turn them back on for troubleshooting. Old `launch-log.txt` and
+  `milkytracker-log.txt` files can be deleted.
+
 **v1.1**
 - Bigger text: the default resolution is now 640x400, exactly 2x on the MPC's screen (25% larger than
   800x500, 20% larger than 720x480). Settings from v1.0 are switched to it once; pick another in

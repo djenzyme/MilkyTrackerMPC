@@ -15,7 +15,8 @@ MPC 3.11 Launchers enhancement. Built from https://github.com/djenzyme/MilkyTrac
 - `MilkyTracker/` at the top of the card: `Songs`, `Samples`, `Instruments`, `Exports`. File dialogs
   start here; you can browse the whole card from them (MPC samples included: WAV, AIFF and more).
 - `Launchers/MilkyTracker/home/`: settings. Delete `home/` to reset everything.
-- `Launchers/MilkyTracker/launch-log.txt` and `milkytracker-log.txt`: logs for troubleshooting.
+- `Launchers/MilkyTracker/launch-log.txt` and `milkytracker-log.txt`: logs for troubleshooting, only
+  written with `LOGS=1` in `run.sh` (off by default to spare the SD card).
 
 ## Touch screen
 
@@ -65,8 +66,8 @@ A USB computer keyboard and mouse plugged into the MPC also work (the mouse gets
 | **NOTES** | On-screen keyboard |
 | **SHIFT** | Held: taps become right clicks; changes wheel/UNDO/SAVE as above |
 
-Other buttons are listed in `launch-log.txt`/`milkytracker-log.txt` when pressed, if you want more
-mapped. A MIDI keyboard on the MPC's USB or MIDI ports also plays notes (all channels).
+With `LOGS=1`, other buttons are listed in `launch-log.txt`/`milkytracker-log.txt` when pressed, if
+you want more mapped. A MIDI keyboard on the MPC's USB or MIDI ports also plays notes (all channels).
 
 These assume MilkyTracker's default **MilkyTracker** edit mode. In **FastTracker II** edit mode
 (Config > Misc.) Esc quits the program, so STOP would quit too.
@@ -101,13 +102,14 @@ is lost). The MPC software starts again by itself.
 | `KB_HEIGHT` | 300 | On-screen keyboard height (screen is 800 high) |
 | `PAD_BASE` | 60 | MIDI note of pad 1 |
 | `EXIT_NOTE`, `EXIT_HOLD_MS` | 0x51, 1000 | Quit button (STOP) and how long to hold it |
+| `LOGS` | 0 | 1 = write the log files (for troubleshooting); 0 = no logs, sparing the SD card |
 
 Audio: MPC main outs 1/2 at 44.1 kHz, 1024-sample buffer (Config > Audio to change).
 
 ## Troubleshooting
 
 - Screen upside down: set `ROTATION=90` in `run.sh`.
-- No sound: look for `SDL:` / `ALSA` lines in `milkytracker-log.txt`. Config > Audio > Audio driver
+- No sound: set `LOGS=1`, then look for `SDL:` / `ALSA` lines in `milkytracker-log.txt`. Config > Audio > Audio driver
   "ALSA" is an alternative (it also uses `plughw:0,0`).
 - Power-cycling the MPC always brings it back.
 
