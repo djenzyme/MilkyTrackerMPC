@@ -30,6 +30,7 @@
 
 #include "DisplayDeviceFB_SDL.h"
 #include "Graphics.h"
+#include "MPC_Platform.h"
 
 PPDisplayDeviceFB::PPDisplayDeviceFB(pp_int32 width,
 									 pp_int32 height, 
@@ -80,12 +81,17 @@ PPDisplayDeviceFB::PPDisplayDeviceFB(pp_int32 width,
 		if (theRendererInfo.flags & SDL_RENDERER_TARGETTEXTURE) printf("SDL: Renderer supports rendering to texture.\n");
 	}
 
+#ifdef MPC
+	// MPC: the picture is rotated and scaled evenly by MPC_Platform, not by a logical size
+	mpc::initDisplay(theWindow, theRenderer);
+#else
 	// Lock aspect ratio and scale the UI up to fit the window
 #ifdef HIDPI_SUPPORT
 	SDL_RenderSetLogicalSize(theRenderer, rendererW, rendererH);
 #else
 	SDL_RenderSetLogicalSize(theRenderer, realWidth, realHeight);
 #endif
+#endif // MPC
 
 	// Use linear filtering for the scaling 
 	// or..some users prefer sharper pixel-art/fonts over blurryness when enlarging/resizing window
@@ -225,9 +231,13 @@ void PPDisplayDeviceFB::update()
 	
 	// Update entire texture and copy to renderer
 	SDL_UpdateTexture(theTexture, NULL, theSurface->pixels, theSurface->pitch);
+#ifdef MPC
+	mpc::present(theRenderer, theTexture, realWidth, realHeight);
+#else
 	SDL_RenderClear(theRenderer);
 	SDL_RenderCopy(theRenderer, theTexture, NULL, NULL);
 	SDL_RenderPresent(theRenderer);
+#endif
 }
 
 void PPDisplayDeviceFB::update(const PPRect& r)
@@ -254,9 +264,13 @@ void PPDisplayDeviceFB::update(const PPRect& r)
 	
 	// Update dirty area of texture and copy to renderer
 	SDL_UpdateTexture(theTexture, &r3, surfaceOffset, theSurface->pitch);
+#ifdef MPC
+	mpc::present(theRenderer, theTexture, realWidth, realHeight);
+#else
 	SDL_RenderClear(theRenderer);
 	SDL_RenderCopy(theRenderer, theTexture, NULL, NULL);
 	SDL_RenderPresent(theRenderer);
+#endif
 }
 
 void PPDisplayDeviceFB::swap(const PPRect& r2)

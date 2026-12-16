@@ -1,0 +1,65 @@
+name: Build MilkyTracker for MPC Live III
+
+# Builds MilkyTracker (with the MPC changes in this repo) for 64-bit ARM and packages it as an
+# MPC launcher. Artifact: MilkyTracker-MPC-Launcher. Unzip it to the root of the MPC's SD card:
+# it contains Launchers/MilkyTracker/.
+# A GitHub Release is published when mpc/VERSION holds a version that has no release yet.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main, mpc]
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    # Debian bookworm: glibc 2.36 / GLIBCXX 3.4.30, older than the MPC's (2.39 / 3.4.32).
+    container: debian:bookworm
+    timeout-minutes: 60
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential git ca-certificates cmake pkg-config \
+            file binutils libasound2-dev libdrm-dev libgbm-dev libegl-dev libgles-dev libudev-dev \
+            zlib1g-dev liblhasa-dev libzzip-dev
+          git config --global --add safe.directory '*'
+      - uses: actions/checkout@v4
+      - name: Build
+        run: bash ci/build-mpc.sh "$RUNNER_TEMP/pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MilkyTracker-MPC-Launcher
+          path: ${{ runner.temp }}/pkg
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: MilkyTracker-MPC-Launcher
+          path: pkg
+      - name: Publish GitHub Release (new version in mpc/VERSION, or a v* tag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then tag="$GITHUB_REF_NAME"; else tag=$(tr -d ' \r\n' < src/mpc/VERSION); fi
+          if [ -z "$tag" ]; then echo "no version"; exit 0; fi
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $tag already exists; change mpc/VERSION to publish a new one."
+            exit 0
+          fi
+          chmod 755 pkg/Launchers/MilkyTracker/run.sh pkg/Launchers/MilkyTracker/bin/*
+          zipname="MilkyTracker-MPC-Live-III-$tag.zip"
+          (cd pkg && zip -qr "../$zipname" Launchers)
+          ls -la "$zipname"
+          gh release create "$tag" "$zipname" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "MilkyTracker for MPC Live III $tag" --notes-file src/mpc/RELEASE_NOTES.md

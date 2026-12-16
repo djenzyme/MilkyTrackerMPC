@@ -83,6 +83,10 @@
 #include "PPSystem_POSIX.h"
 #include "PPPath_POSIX.h"
 
+#ifdef MPC
+#include "MPC_Platform.h"
+#endif
+
 #ifdef HAVE_LIBRTMIDI
 #include "../midi/posix/MidiReceiver_pthread.h"
 #endif
@@ -129,6 +133,9 @@ pp_uint32 PPGetTickCount()
 void QueryKeyModifiers()
 {
 	pp_uint32 mod = SDL_GetModState();
+#ifdef MPC
+	mod |= mpc::virtualMods();
+#endif
 
 	if((mod & KMOD_LSHIFT) || (mod & KMOD_RSHIFT))
 		setKeyModifier(KeyModifierSHIFT);
@@ -642,6 +649,12 @@ void processSDLEvents(const SDL_Event& event)
 {
 	pp_uint32 mouseButton = 0;
 
+#ifdef MPC
+	if (mpc::handleEvent(event))
+		return;
+	mpc::beginEvent(event);
+#endif
+
 	switch (event.type)
 	{
 		case SDL_MOUSEBUTTONDOWN:
@@ -674,6 +687,9 @@ void processSDLEvents(const SDL_Event& event)
 			translateKeyUpEvent(event);
 			break;
 	}
+#ifdef MPC
+	mpc::endEvent();
+#endif
 }
 
 void processSDLUserEvents(const SDL_UserEvent& event)
@@ -684,6 +700,26 @@ void processSDLUserEvents(const SDL_UserEvent& event)
 	} data1, data2;
 	data1.ptr = event.data1;
 	data2.ptr = event.data2;
+
+#ifdef MPC
+	if (event.code == SDLUserEventTimer)
+		mpc::tick();
+	if (event.code == mpc::USER_INTERNAL)
+	{
+		mpc::handleUserEvent(event);
+		return;
+	}
+	if (event.code == mpc::USER_NOTE_DOWN || event.code == mpc::USER_NOTE_UP)
+	{
+		globalMutex->lock();
+		if (event.code == mpc::USER_NOTE_DOWN)
+			myTracker->sendNoteDown(data1.i32, data2.i32);
+		else
+			myTracker->sendNoteUp(data1.i32);
+		globalMutex->unlock();
+		return;
+	}
+#endif
 
 	switch (event.code)
 	{
@@ -785,6 +821,11 @@ void crashHandler(int signum)
 void initTracker(pp_uint32 bpp, PPDisplayDevice::Orientations orientation,
 				 bool swapRedBlue, bool noSplash)
 {
+#ifdef MPC
+	// touches are turned into mouse input by MPC_Platform (rotated, gestures, keyboard)
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+#endif
 	// Initialize SDL
 	if ( SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0 )
 	{
@@ -805,7 +846,9 @@ void initTracker(pp_uint32 bpp, PPDisplayDevice::Orientations orientation,
 	memset(&act, 0, sizeof(act));
 	act.sa_handler = crashHandler;
 	act.sa_flags = SA_RESETHAND;
+#ifndef MPC
 	sigaction(SIGTERM | SIGILL | SIGABRT | SIGFPE | SIGSEGV, &act, &oldAct);
+#endif
 	sigaction(SIGILL, &act, &oldAct);
 	sigaction(SIGABRT, &act, &oldAct);
 	sigaction(SIGFPE, &act, &oldAct);
@@ -818,6 +861,11 @@ void initTracker(pp_uint32 bpp, PPDisplayDevice::Orientations orientation,
 	PPSize windowSize = myTracker->getWindowSizeFromDatabase();
 	bool fullScreen = myTracker->getFullScreenFlagFromDatabase();
 	pp_int32 scaleFactor = myTracker->getScreenScaleFactorFromDatabase();
+#ifdef MPC
+	// full screen; MPC_Platform scales the picture up evenly on the GPU
+	fullScreen = true;
+	scaleFactor = 1;
+#endif
 
 #ifdef __LOWRES__
 	windowSize.width = DISPLAYDEVICE_WIDTH;
@@ -838,6 +886,9 @@ myDisplayDevice = new PPDisplayDeviceFB(windowSize.width, windowSize.height, sca
 
 #ifdef HAVE_LIBRTMIDI
 	InitMidi();
+#endif
+#ifdef MPC
+	mpc::startMidi();
 #endif
 
 	// Try to create timer
@@ -1074,6 +1125,9 @@ int main(int argc, char *argv[])
 
 	ticking = false;
 	SDL_RemoveTimer(timer);
+#ifdef MPC
+	mpc::shutdown();
+#endif
 
 	globalMutex->lock();
 #ifdef HAVE_LIBRTMIDI

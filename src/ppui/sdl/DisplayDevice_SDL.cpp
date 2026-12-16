@@ -73,8 +73,11 @@ SDL_Window* PPDisplayDevice::CreateWindow(pp_int32& w, pp_int32& h, pp_int32& bp
 		}
 	}
 
-	SDL_GLContext ctx = SDL_GL_CreateContext(theWindow);
-	SDL_GL_MakeCurrent(theWindow, ctx);
+	if (!opengl_disable)
+	{
+		SDL_GLContext ctx = SDL_GL_CreateContext(theWindow);
+		SDL_GL_MakeCurrent(theWindow, ctx);
+	}
 	
 	glGetStringAPI = (PFNGLGETSTRINGPROC)SDL_GL_GetProcAddress("glGetString");
 

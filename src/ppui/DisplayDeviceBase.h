@@ -24,7 +24,11 @@
 #define __DISPLAYDEVICEBASE_H__
 
 // Some default values
-#ifndef __LOWRES__
+#if defined(MPC)
+	// same shape as the MPC Live III screen (1280x800 landscape): fills it at 1.6x, unstretched
+	#define DISPLAYDEVICE_WIDTH 800
+	#define DISPLAYDEVICE_HEIGHT 500
+#elif !defined(__LOWRES__)
 	#define DISPLAYDEVICE_WIDTH 640
 	#define DISPLAYDEVICE_HEIGHT 480
 #else

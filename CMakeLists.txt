@@ -42,6 +42,11 @@ endif()
 
 # Force SDL if requested
 option(FORCESDL "Force SDL instead of native" OFF)
+option(MPC "Build for the Akai MPC Live III (SDL2 KMSDRM, touch, on-screen keyboard, MPC pads/buttons)" OFF)
+if(MPC)
+    add_definitions(-DMPC)
+    message(STATUS "Building for Akai MPC")
+endif()
 if(FORCESDL)
     unset(APPLE)
     unset(WIN32)

@@ -42,6 +42,7 @@
 // Hack to simplify build scripts
 #ifdef HAVE_LIBASOUND
 #include "AudioDriver_ALSA.h"
+#include <stdlib.h>
 
 void AudioDriver_ALSA::async_direct_callback(snd_async_handler_t *ahandler)
 {
@@ -141,8 +142,12 @@ mp_sint32 AudioDriver_ALSA::initDevice(mp_sint32 periodSizeAsSamples, const mp_u
 
 	snd_pcm_sw_params_alloca(&swparams);
 
-	if ((err = snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0)) < 0) {
-		fprintf(stderr, "ALSA: Failed to open device 'default' (%s)\n", snd_strerror(err));
+	// AUDIODEV picks the device (as with SDL), e.g. plughw:0,0 on the MPC, which has no 'default'
+	const char* device = getenv("AUDIODEV");
+	if (!device || !*device)
+		device = "default";
+	if ((err = snd_pcm_open(&pcm, device, SND_PCM_STREAM_PLAYBACK, 0)) < 0) {
+		fprintf(stderr, "ALSA: Failed to open device '%s' (%s)\n", device, snd_strerror(err));
 		return -1;
 	}
 

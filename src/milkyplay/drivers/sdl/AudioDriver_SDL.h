@@ -65,7 +65,12 @@ public:
 	virtual		mp_sint32	resume();
 	
 	virtual		const char*	getDriverID() { return "SDLAudio"; }
+#ifdef MPC
+	virtual		mp_sint32	getPreferredBufferSize() const { return 1024; }	// ~23 ms: snappier pads
+	virtual		mp_sint32	getPreferredSampleRate() const { return 44100; }	// the MPC refuses 48 kHz
+#else
 	virtual		mp_sint32	getPreferredBufferSize() const { return 2048; }	
+#endif
 };
 
 #endif

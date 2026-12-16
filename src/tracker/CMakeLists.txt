@@ -374,6 +374,15 @@ else()
     )
 endif()
 
+if(MPC)
+    target_sources(tracker PRIVATE sdl/MPC_Platform.cpp)
+    if(ALSA_FOUND)
+        target_compile_definitions(tracker PRIVATE -DMPC_HAVE_ALSA)
+        target_include_directories(tracker PRIVATE ${ALSA_INCLUDE_DIRS})
+        target_link_libraries(tracker ${ALSA_LIBRARIES} pthread)
+    endif()
+endif()
+
 if(APPLE)
     # Xcode can deal with Interface Builder xibs automatically - if we are not
     # generating for Xcode, then we must manually compile and install any xibs
